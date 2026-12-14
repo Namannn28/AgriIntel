@@ -4,6 +4,11 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 require('dotenv').config();
 
+const { securityHeaders, rateLimiter, extractAuthContext } = require('./middleware/security');
+const { connectDB } = require('./db/mongoose');
+
+connectDB();
+
 const authRoutes = require('./routes/auth');
 const listingsRoutes = require('./routes/listings');
 const ordersRoutes = require('./routes/orders');
@@ -30,6 +35,9 @@ const io = new Server(server, {
 });
 
 // Middleware
+app.use(securityHeaders);
+app.use('/api', rateLimiter);
+app.use('/api', extractAuthContext);
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
