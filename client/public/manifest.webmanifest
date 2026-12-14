@@ -1,0 +1,18 @@
+{
+  "name": "AgriIntel — Farmer Empowerment Platform",
+  "short_name": "AgriIntel",
+  "description": "AI-integrated crop marketplace, disease detection, price forecasting, subsidy eligibility, and farm labor platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#16a34a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
