@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Send, MessageCircle, User, Clock } from 'lucide-react';
+import { X, Send, MessageCircle, Clock } from 'lucide-react';
 import axios from 'axios';
+import { io } from 'socket.io-client';
 
 export default function ChatModal({ isOpen, onClose, contextId, contextTitle, senderId, senderName }) {
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
   const chatEndRef = useRef(null);
+  const socketRef = useRef(null);
 
   const fetchMessages = async () => {
     if (!contextId) return;
@@ -19,11 +21,47 @@ export default function ChatModal({ isOpen, onClose, contextId, contextTitle, se
   };
 
   useEffect(() => {
-    if (isOpen && contextId) {
-      fetchMessages();
-      const interval = setInterval(fetchMessages, 3000); // Polling fallback for live chat
-      return () => clearInterval(interval);
+    if (!isOpen || !contextId) return;
+
+    fetchMessages();
+
+    // Attempt WebSocket connection on persistent Node hosts; fall back cleanly on serverless
+    const wsUrl = import.meta.env.VITE_WS_URL || (window.location.hostname === 'localhost' ? 'http://localhost:5000' : window.location.origin);
+    let socket = null;
+
+    if (!window.location.hostname.endsWith('.vercel.app')) {
+      socket = io(wsUrl, {
+        transports: ['websocket', 'polling'],
+        reconnectionAttempts: 2,
+        timeout: 3000
+      });
+      socketRef.current = socket;
+
+      socket.on('connect', () => {
+        setWsConnected(true);
+        socket.emit('join_room', contextId);
+      });
+
+      socket.on('receive_message', (incoming) => {
+        setMessages((prev) => {
+          const exists = prev.some((m) => m.id && incoming.id && m.id === incoming.id);
+          return exists ? prev : [...prev, incoming];
+        });
+      });
+
+      socket.on('disconnect', () => setWsConnected(false));
+      socket.on('connect_error', () => setWsConnected(false));
     }
+
+    const interval = setInterval(fetchMessages, 3000);
+    return () => {
+      clearInterval(interval);
+      if (socket) {
+        socket.disconnect();
+        socketRef.current = null;
+      }
+      setWsConnected(false);
+    };
   }, [isOpen, contextId]);
 
   useEffect(() => {
@@ -46,7 +84,14 @@ export default function ChatModal({ isOpen, onClose, contextId, contextTitle, se
       });
 
       if (res.data.success) {
-        setMessages(prev => [...prev, res.data.message]);
+        const saved = res.data.message;
+        setMessages((prev) => [...prev, saved]);
+        if (socketRef.current && wsConnected) {
+          socketRef.current.emit('send_message', {
+            roomId: contextId,
+            ...saved
+          });
+        }
       }
     } catch (err) {
       console.error('Send message error:', err);
