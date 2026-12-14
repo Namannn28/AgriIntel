@@ -60,11 +60,15 @@ jobs:
         run: |
           cd ml-service
           python -m pip install --upgrade pip
-          pip install flake8 pytest httpx fastapi pydantic
+          pip install flake8 pytest httpx fastapi pydantic python-multipart
       - name: Syntax & Import Check
         run: |
           cd ml-service
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+      - name: Run ML Unit Tests
+        run: |
+          cd ml-service
+          pytest -v
 
   test-rag-service:
     name: Test Python RAG Microservice
@@ -79,8 +83,12 @@ jobs:
         run: |
           cd rag-service
           python -m pip install --upgrade pip
-          pip install flake8 pytest httpx fastapi pydantic
+          pip install flake8 pytest httpx fastapi pydantic python-multipart
       - name: Syntax & Import Check
         run: |
           cd rag-service
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+      - name: Run RAG Unit Tests
+        run: |
+          cd rag-service
+          pytest -v
